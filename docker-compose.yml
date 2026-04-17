@@ -1,0 +1,73 @@
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:16-alpine
+    container_name: wephoneshop_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: we_phone_shop
+      POSTGRES_USER: wephoneshop
+      POSTGRES_PASSWORD: secret123
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - wephoneshop
+
+  # pgAdmin
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: wephoneshop_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@wephoneshop.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - wephoneshop
+
+  # Laravel Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: wephoneshop_backend
+    restart: unless-stopped
+    environment:
+      APP_NAME: "We Phone Shop"
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: we_phone_shop
+      DB_USERNAME: wephoneshop
+      DB_PASSWORD: secret123
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+    ports:
+      - "8000:8000"
+    entrypoint: ["/bin/bash", "/var/www/html/docker-entrypoint.sh"]
+    volumes:
+      - ./backend:/var/www/html
+      - /var/www/html/vendor
+    depends_on:
+      - db
+    networks:
+      - wephoneshop
+
+volumes:
+  pgdata:
+  pgadmin_data:
+
+networks:
+  wephoneshop:
+    driver: bridge
